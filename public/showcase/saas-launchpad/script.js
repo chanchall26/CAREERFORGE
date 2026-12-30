@@ -1,0 +1,435 @@
+document.addEventListener('DOMContentLoaded', () => {
+  console.log('CloudPulse SaaS Launchpad initialized');
+
+  initTestimonialsCarousel();
+  initRoiCalculator();
+});
+
+/* ==========================================================
+   Customer Testimonials Carousel Module
+   ========================================================== */
+function initTestimonialsCarousel() {
+  const track = document.getElementById('testimonialsTrack');
+  const slides = document.querySelectorAll('.testimonial-slide');
+  const prevBtn = document.getElementById('prevTestimonialBtn');
+  const nextBtn = document.getElementById('nextTestimonialBtn');
+  const indicators = document.querySelectorAll('.indicator-dot');
+  const counter = document.getElementById('slideCounter');
+  const autoRotateToggle = document.getElementById('autoRotateToggle');
+  const toggleIcon = document.getElementById('toggleIcon');
+  const toggleLabel = document.getElementById('toggleLabel');
+  const timerProgressFill = document.getElementById('timerProgressFill');
+  const viewport = document.getElementById('testimonialsViewport');
+  const carouselWrapper = document.querySelector('.testimonial-carousel-wrapper');
+
+  if (!track || slides.length === 0) return;
+
+  const totalSlides = slides.length;
+  let currentIndex = 0;
+  const ROTATION_INTERVAL_MS = 5000;
+  const PROGRESS_TICK_MS = 50;
+  let elapsedMs = 0;
+  let isAutoplayActive = true;
+  let isHovered = false;
+  let timerInterval = null;
+
+  // Format counter (e.g., 01 / 05)
+  function updateCounter() {
+    if (counter) {
+      const currentFormatted = String(currentIndex + 1).padStart(2, '0');
+      const totalFormatted = String(totalSlides).padStart(2, '0');
+      counter.textContent = `${currentFormatted} / ${totalFormatted}`;
+    }
+  }
+
+  // Update Slide Position and Active States
+  function updateSlider(animate = true) {
+    if (!animate) {
+      track.style.transition = 'none';
+    } else {
+      track.style.transition = 'transform 0.55s cubic-bezier(0.33, 1, 0.68, 1)';
+    }
+
+    track.style.transform = `translateX(-${currentIndex * 100}%)`;
+
+    slides.forEach((slide, idx) => {
+      const isActive = idx === currentIndex;
+      slide.classList.toggle('active', isActive);
+      slide.setAttribute('aria-hidden', !isActive);
+      if (isActive) {
+        slide.removeAttribute('inert');
+      } else {
+        slide.setAttribute('inert', '');
+      }
+    });
+
+    indicators.forEach((dot, idx) => {
+      const isActive = idx === currentIndex;
+      dot.classList.toggle('active', isActive);
+      dot.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    });
+
+    updateCounter();
+    resetProgressBar();
+  }
+
+  // Go to specific slide
+  function goToSlide(index) {
+    currentIndex = (index + totalSlides) % totalSlides;
+    updateSlider();
+  }
+
+  // Next / Prev functions
+  function nextSlide() {
+    goToSlide(currentIndex + 1);
+  }
+
+  function prevSlide() {
+    goToSlide(currentIndex - 1);
+  }
+
+  // Reset Progress Bar
+  function resetProgressBar() {
+    elapsedMs = 0;
+    if (timerProgressFill) {
+      timerProgressFill.style.width = '0%';
+    }
+  }
+
+  // Timer Tick Function for 5s Auto-rotation
+  function startAutoplayTimer() {
+    stopAutoplayTimer();
+    timerInterval = setInterval(() => {
+      if (!isAutoplayActive || isHovered) {
+        return;
+      }
+
+      elapsedMs += PROGRESS_TICK_MS;
+      const progressPercent = Math.min((elapsedMs / ROTATION_INTERVAL_MS) * 100, 100);
+
+      if (timerProgressFill) {
+        timerProgressFill.style.width = `${progressPercent}%`;
+      }
+
+      if (elapsedMs >= ROTATION_INTERVAL_MS) {
+        nextSlide();
+      }
+    }, PROGRESS_TICK_MS);
+  }
+
+  function stopAutoplayTimer() {
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+  }
+
+  // Toggle Autoplay State
+  function toggleAutoplay() {
+    isAutoplayActive = !isAutoplayActive;
+    if (isAutoplayActive) {
+      if (toggleIcon) toggleIcon.textContent = '⏸';
+      if (toggleLabel) toggleLabel.textContent = 'Auto-rotate (5s)';
+      autoRotateToggle.setAttribute('aria-label', 'Pause 5-second auto-rotation');
+      resetProgressBar();
+      startAutoplayTimer();
+    } else {
+      if (toggleIcon) toggleIcon.textContent = '▶';
+      if (toggleLabel) toggleLabel.textContent = 'Paused';
+      autoRotateToggle.setAttribute('aria-label', 'Resume 5-second auto-rotation');
+      if (timerProgressFill) timerProgressFill.style.width = '0%';
+    }
+  }
+
+  // Event Listeners
+  if (prevBtn) {
+    prevBtn.addEventListener('click', () => {
+      prevSlide();
+    });
+  }
+
+  if (nextBtn) {
+    nextBtn.addEventListener('click', () => {
+      nextSlide();
+    });
+  }
+
+  indicators.forEach((dot, idx) => {
+    dot.addEventListener('click', () => {
+      goToSlide(idx);
+    });
+  });
+
+  if (autoRotateToggle) {
+    autoRotateToggle.addEventListener('click', toggleAutoplay);
+  }
+
+  // Pause on hover / pointerenter, resume on pointerleave
+  if (carouselWrapper) {
+    carouselWrapper.addEventListener('mouseenter', () => {
+      isHovered = true;
+    });
+
+    carouselWrapper.addEventListener('mouseleave', () => {
+      isHovered = false;
+    });
+  }
+
+  // Keyboard navigation when user is focused on or interacting with carousel
+  document.addEventListener('keydown', (e) => {
+    if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) {
+      return;
+    }
+
+    if (e.key === 'ArrowLeft') {
+      prevSlide();
+    } else if (e.key === 'ArrowRight') {
+      nextSlide();
+    }
+  });
+
+  // Touch Swipe Support for Mobile Screens
+  let touchStartX = 0;
+  let touchEndX = 0;
+  const SWIPE_THRESHOLD = 50;
+
+  if (viewport) {
+    viewport.addEventListener('touchstart', (e) => {
+      touchStartX = e.changedTouches[0].screenX;
+      isHovered = true;
+    }, { passive: true });
+
+    viewport.addEventListener('touchend', (e) => {
+      touchEndX = e.changedTouches[0].screenX;
+      isHovered = false;
+      handleSwipe();
+    }, { passive: true });
+  }
+
+  function handleSwipe() {
+    const diff = touchEndX - touchStartX;
+    if (Math.abs(diff) > SWIPE_THRESHOLD) {
+      if (diff > 0) {
+        prevSlide();
+      } else {
+        nextSlide();
+      }
+    }
+  }
+
+  // Initial State Setup
+  updateSlider(false);
+  startAutoplayTimer();
+}
+
+/* ==========================================================
+   Interactive ROI Value Calculator Module
+   ========================================================== */
+function initRoiCalculator() {
+  const teamSizeSlider = document.getElementById('team-size-slider');
+  const teamSizeVal = document.getElementById('team-size-val');
+  const hourlyRateInput = document.getElementById('hourly-rate-input');
+  const hourlyRateVal = document.getElementById('hourly-rate-val');
+
+  const annualSavingsEl = document.getElementById('annual-savings');
+  const hoursSavedEl = document.getElementById('hours-saved');
+  const monthlySavingsEl = document.getElementById('monthly-savings');
+  const roiMultiplierEl = document.getElementById('roi-multiplier');
+  const devWeeksSavedEl = document.getElementById('dev-weeks-saved');
+
+  const presetBtns = document.querySelectorAll('.preset-btn');
+  const bookDemoBtn = document.getElementById('book-demo-btn');
+  const roiModal = document.getElementById('roi-modal');
+  const modalCloseBtn = document.getElementById('modal-close-btn');
+  const demoForm = document.getElementById('demo-form');
+  const modalSuccess = document.getElementById('modal-success');
+
+  if (!teamSizeSlider || !hourlyRateInput) return;
+
+  // Animated numbers tracking state
+  let currentMetrics = {
+    annualSavings: 0,
+    hoursSaved: 0,
+    monthlySavings: 0,
+    devWeeks: 0,
+    roi: 0
+  };
+
+  let animationFrameId = null;
+
+  function calculateTargetMetrics(teamSize, hourlyRate) {
+    // 4 hours per week saved per engineer across 50 working weeks = 200 hrs/dev/yr
+    const annualHoursPerDev = 200;
+    const hoursSaved = teamSize * annualHoursPerDev;
+    const annualSavings = hoursSaved * hourlyRate;
+    const monthlySavings = Math.round(annualSavings / 12);
+    const devWeeks = Math.round(hoursSaved / 40);
+
+    // SaaS investment ratio: assumed standard CloudPulse seat of ~$99/dev/mo (~$1,188/dev/yr)
+    const annualSaasCost = Math.max(teamSize * 1188, 1);
+    const roi = parseFloat((annualSavings / annualSaasCost).toFixed(1));
+
+    return {
+      annualSavings,
+      hoursSaved,
+      monthlySavings,
+      devWeeks,
+      roi
+    };
+  }
+
+  function formatCurrency(num) {
+    return '$' + Math.round(num).toLocaleString('en-US');
+  }
+
+  function formatNumber(num) {
+    return Math.round(num).toLocaleString('en-US');
+  }
+
+  function animateMetrics(targetMetrics, duration = 300) {
+    if (animationFrameId) {
+      cancelAnimationFrame(animationFrameId);
+    }
+
+    const startMetrics = { ...currentMetrics };
+    const startTime = performance.now();
+
+    function updateFrame(now) {
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      // Ease out quadratic
+      const ease = progress * (2 - progress);
+
+      currentMetrics.annualSavings = startMetrics.annualSavings + (targetMetrics.annualSavings - startMetrics.annualSavings) * ease;
+      currentMetrics.hoursSaved = startMetrics.hoursSaved + (targetMetrics.hoursSaved - startMetrics.hoursSaved) * ease;
+      currentMetrics.monthlySavings = startMetrics.monthlySavings + (targetMetrics.monthlySavings - startMetrics.monthlySavings) * ease;
+      currentMetrics.devWeeks = startMetrics.devWeeks + (targetMetrics.devWeeks - startMetrics.devWeeks) * ease;
+      currentMetrics.roi = startMetrics.roi + (targetMetrics.roi - startMetrics.roi) * ease;
+
+      // Render to DOM
+      if (annualSavingsEl) annualSavingsEl.textContent = formatCurrency(currentMetrics.annualSavings);
+      if (hoursSavedEl) hoursSavedEl.textContent = formatNumber(currentMetrics.hoursSaved);
+      if (monthlySavingsEl) monthlySavingsEl.textContent = formatCurrency(currentMetrics.monthlySavings);
+      if (devWeeksSavedEl) devWeeksSavedEl.textContent = `${formatNumber(currentMetrics.devWeeks)} wks`;
+      if (roiMultiplierEl) roiMultiplierEl.textContent = `${currentMetrics.roi.toFixed(1)}x`;
+
+      if (progress < 1) {
+        animationFrameId = requestAnimationFrame(updateFrame);
+      } else {
+        currentMetrics = { ...targetMetrics };
+      }
+    }
+
+    animationFrameId = requestAnimationFrame(updateFrame);
+  }
+
+  function updateCalculator(animate = true) {
+    const teamSize = parseInt(teamSizeSlider.value, 10) || 50;
+    const hourlyRate = Math.max(parseFloat(hourlyRateInput.value) || 85, 1);
+
+    if (teamSizeVal) teamSizeVal.textContent = `${teamSize} Devs`;
+    if (hourlyRateVal) hourlyRateVal.textContent = `$${Math.round(hourlyRate)} / hr`;
+
+    // Highlight matching preset
+    presetBtns.forEach(btn => {
+      const presetSize = parseInt(btn.dataset.size, 10);
+      btn.classList.toggle('active', presetSize === teamSize);
+    });
+
+    const targets = calculateTargetMetrics(teamSize, hourlyRate);
+    if (animate) {
+      animateMetrics(targets);
+    } else {
+      currentMetrics = { ...targets };
+      if (annualSavingsEl) annualSavingsEl.textContent = formatCurrency(targets.annualSavings);
+      if (hoursSavedEl) hoursSavedEl.textContent = formatNumber(targets.hoursSaved);
+      if (monthlySavingsEl) monthlySavingsEl.textContent = formatCurrency(targets.monthlySavings);
+      if (devWeeksSavedEl) devWeeksSavedEl.textContent = `${formatNumber(targets.devWeeks)} wks`;
+      if (roiMultiplierEl) roiMultiplierEl.textContent = `${targets.roi.toFixed(1)}x`;
+    }
+  }
+
+  // Event Listeners for Controls
+  if (teamSizeSlider) {
+    teamSizeSlider.addEventListener('input', () => updateCalculator(true));
+  }
+
+  if (hourlyRateInput) {
+    hourlyRateInput.addEventListener('input', () => updateCalculator(true));
+  }
+
+  presetBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const size = btn.dataset.size;
+      if (teamSizeSlider) {
+        teamSizeSlider.value = size;
+        updateCalculator(true);
+      }
+    });
+  });
+
+  // Modal logic
+  function openModal() {
+    const teamSize = parseInt(teamSizeSlider.value, 10) || 50;
+    const hourlyRate = Math.round(parseFloat(hourlyRateInput.value) || 85);
+    const targets = calculateTargetMetrics(teamSize, hourlyRate);
+
+    const mTeam = document.getElementById('modal-team-size');
+    const mRate = document.getElementById('modal-hourly-rate');
+    const mAnnual = document.getElementById('modal-annual-savings');
+    const mHours = document.getElementById('modal-hours-saved');
+    const mRoi = document.getElementById('modal-roi');
+
+    if (mTeam) mTeam.textContent = `${teamSize} Developers`;
+    if (mRate) mRate.textContent = `$${hourlyRate} / hr`;
+    if (mAnnual) mAnnual.textContent = formatCurrency(targets.annualSavings);
+    if (mHours) mHours.textContent = `${formatNumber(targets.hoursSaved)} hrs / yr`;
+    if (mRoi) mRoi.textContent = `${targets.roi.toFixed(1)}x`;
+
+    if (modalSuccess) modalSuccess.style.display = 'none';
+    if (demoForm) demoForm.style.display = 'flex';
+
+    if (roiModal) roiModal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeModal() {
+    if (roiModal) roiModal.style.display = 'none';
+    document.body.style.overflow = '';
+  }
+
+  if (bookDemoBtn) {
+    bookDemoBtn.addEventListener('click', openModal);
+  }
+
+  if (modalCloseBtn) {
+    modalCloseBtn.addEventListener('click', closeModal);
+  }
+
+  if (roiModal) {
+    roiModal.addEventListener('click', (e) => {
+      if (e.target === roiModal) closeModal();
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && roiModal && roiModal.style.display === 'flex') {
+      closeModal();
+    }
+  });
+
+  if (demoForm) {
+    demoForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const emailInput = document.getElementById('demo-email-input');
+      if (emailInput && emailInput.value) {
+        demoForm.style.display = 'none';
+        if (modalSuccess) modalSuccess.style.display = 'block';
+      }
+    });
+  }
+
+  // Initial render (without animation delay)
+  updateCalculator(false);
+  console.log('CloudPulse SaaS Launchpad ROI Calculator ready');
+}
